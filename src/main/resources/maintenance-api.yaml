@@ -2132,6 +2132,10 @@ components:
         mileageAtPerformed:
           type: integer
           minimum: 0
+          description: >-
+            Mileage in km when the work was done. If it is higher than the vehicle's `currentMileage`, the vehicle
+            takes it over in the same transaction (creating, updating and importing a log); a lower value leaves the
+            vehicle as it is, its mileage never goes down.
         notes:
           type: string
           minLength: 1
