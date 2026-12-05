@@ -785,9 +785,8 @@ paths:
       operationId: reorderCustomSpecifications
       summary: Change the order of the own target values
       description: >-
-        `ids` lists every active target value of the vehicle exactly once, in the new order; anything else
-        (missing, unknown, archived or duplicate IDs) answers 400. Archived target values keep their place
-        behind the active ones.
+        `ids` lists every active target value of the vehicle exactly once, in the new order; missing, unknown or
+        archived IDs answer 400. Archived target values keep their place behind the active ones.
       requestBody:
         required: true
         content:
@@ -3064,6 +3063,7 @@ components:
           $ref: '#/components/schemas/TireMeasurementRequest'
         customMeasurements:
           type: array
+          nullable: true
           maxItems: 100
           description: >-
             Measured values of own target values of the vehicle, each target value at most once (400
