@@ -122,6 +122,11 @@ specification using the `openapi-generator-maven-plugin` (generator `spring`, `i
   (date, mileage, completed tasks).
   An optional `clientEntryId` (UUID, unique per vehicle) makes creating a log safe to repeat: a second create with the
   same id returns the existing log with 200 instead of creating a duplicate (offline queue of the app).
++ **Custom specifications** (`/api/v1/vehicles/{vehicleId}/custom-specifications`) – Own target values of a vehicle
+  beyond the fixed ones (name, unit, lower and/or upper limit, optional task), at most 50 active per vehicle. Measured
+  values go into `measurements.customMeasurements` of a log, with a status computed when read. Deleting a target value
+  that has measurements archives it instead (200 instead of 204); creating one with the name of an archived one
+  restores it. Left out `customMeasurements` keep the stored values, so older clients cannot delete them.
 + **VehicleTemplates** (`/api/v1/vehicle-templates`, `POST /api/v1/vehicles/{vehicleId}/template`) – Search and view
   maintenance plans from the catalog `bike-maintainer-templates` (values are guidelines without warranty) and apply
   selected tasks to a vehicle. Applying twice skips tasks the vehicle already has (`templateKey` on the task).

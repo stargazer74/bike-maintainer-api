@@ -41,7 +41,7 @@ info:
     The subscription is bought through the payment provider Paddle on the payment page of the web app
     (`POST /api/v1/subscription/checkout`). Administrators and household mode always have `FULL`, nothing
     is restricted for them.
-  version: 2.21.0
+  version: 2.22.0
 tags:
   - name: Auth
     description: >-
@@ -692,7 +692,8 @@ paths:
         For each template the measurement of the latest maintenance log that has one (by `performedAt`,
         then by log ID), with the log it comes from. Used to show previous values next to the input fields
         and to prefill the old shims with the new shims of last time. Templates that were never measured
-        are left out.
+        are left out. The same applies to each active own target value (`customMeasurements`); archived
+        ones are left out.
       responses:
         '200':
           description: Latest measurements
@@ -702,6 +703,197 @@ paths:
                 $ref: '#/components/schemas/LatestMeasurementsResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/vehicles/{vehicleId}/custom-specifications:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    get:
+      tags: [ Measurements ]
+      operationId: listCustomSpecifications
+      summary: List the own target values of a vehicle
+      description: >-
+        Target values the user defined for the vehicle in addition to the fixed ones in `specifications`
+        (e.g. spark plug gap, idle speed), ordered by `sortOrder`. Archived target values are left out unless
+        `includeArchived` is true.
+      parameters:
+        - name: includeArchived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Own target values
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomSpecificationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [ Measurements ]
+      operationId: createCustomSpecification
+      summary: Create an own target value
+      description: >-
+        The new target value is added at the end of the order. Names are unique per vehicle (case ignored):
+        the name of an active target value answers 409. The name of an archived one restores that target value
+        with the values of this request and puts it at the end of the order (200), so its history stays in one
+        place. A vehicle has at most 50 active target values (409 `CUSTOM_SPECIFICATION_LIMIT`); archived ones
+        do not count. `min` greater than `max` or a `taskId` of another vehicle answers 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomSpecificationRequest'
+      responses:
+        '201':
+          description: Target value created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomSpecificationResponse'
+        '200':
+          description: An archived target value of the same name was restored with the values of the request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomSpecificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '403':
+          $ref: '#/components/responses/SubscriptionRequired'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/vehicles/{vehicleId}/custom-specifications/order:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+    put:
+      tags: [ Measurements ]
+      operationId: reorderCustomSpecifications
+      summary: Change the order of the own target values
+      description: >-
+        `ids` lists every active target value of the vehicle exactly once, in the new order; anything else
+        (missing, unknown, archived or duplicate IDs) answers 400. Archived target values keep their place
+        behind the active ones.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomSpecificationOrderRequest'
+      responses:
+        '200':
+          description: The active target values in the new order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomSpecificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/SubscriptionRequired'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/vehicles/{vehicleId}/custom-specifications/{customSpecificationId}:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+      - $ref: '#/components/parameters/CustomSpecificationId'
+    put:
+      tags: [ Measurements ]
+      operationId: updateCustomSpecification
+      summary: Change an own target value
+      description: >-
+        Replaces all values; the status of measurements taken earlier is computed against the new limits.
+        Also allowed for an archived target value, which stays archived. A name that another target value of
+        the vehicle already has (active or archived, case ignored) answers 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomSpecificationRequest'
+      responses:
+        '200':
+          description: Target value changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomSpecificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '403':
+          $ref: '#/components/responses/SubscriptionRequired'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [ Measurements ]
+      operationId: deleteCustomSpecification
+      summary: Delete or archive an own target value
+      description: >-
+        A target value without measurements is deleted (204). One that already has measurements is archived
+        instead (200 with `archived: true`): it is no longer offered for new measurements, while the history
+        keeps its name, unit and limits. Deleting an archived target value answers 200 unchanged.
+      responses:
+        '204':
+          description: Target value deleted
+        '200':
+          description: Target value archived because it has measurements
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomSpecificationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/vehicles/{vehicleId}/custom-specifications/{customSpecificationId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/VehicleId'
+      - $ref: '#/components/parameters/CustomSpecificationId'
+    post:
+      tags: [ Measurements ]
+      operationId: restoreCustomSpecification
+      summary: Restore an archived own target value
+      description: >-
+        Makes an archived target value active again and puts it at the end of the order; an active one answers
+        200 unchanged. Restoring counts towards the limit of 50 active target values (409
+        `CUSTOM_SPECIFICATION_LIMIT`).
+      responses:
+        '200':
+          description: Target value active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomSpecificationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '403':
+          $ref: '#/components/responses/SubscriptionRequired'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -1686,6 +1878,14 @@ components:
         minimum: 1
     ProfileId:
       name: profileId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    CustomSpecificationId:
+      name: customSpecificationId
       in: path
       required: true
       schema:
@@ -2850,7 +3050,9 @@ components:
       description: >-
         Measured values of a maintenance log, at most one set per template. When updating a log, a given
         object replaces all measurements of the log (a template that is left out is deleted); if
-        `measurements` is left out entirely, the stored measurements stay unchanged.
+        `measurements` is left out entirely, the stored measurements stay unchanged. Exception:
+        `customMeasurements` left out keeps the stored measurements of own target values, so clients that do
+        not know them yet cannot delete them; an empty list deletes them.
       properties:
         valveClearance:
           $ref: '#/components/schemas/ValveClearanceMeasurementRequest'
@@ -2860,6 +3062,15 @@ components:
           $ref: '#/components/schemas/ChainMeasurementRequest'
         tires:
           $ref: '#/components/schemas/TireMeasurementRequest'
+        customMeasurements:
+          type: array
+          maxItems: 100
+          description: >-
+            Measured values of own target values of the vehicle, each target value at most once (400
+            otherwise, also for a target value of another vehicle). Archived target values are accepted, so
+            that editing an older log keeps its values; clients offer only active ones for new input.
+          items:
+            $ref: '#/components/schemas/CustomMeasurementRequest'
 
     MaintenanceMeasurementsResponse:
       type: object
@@ -2873,6 +3084,13 @@ components:
           $ref: '#/components/schemas/ChainMeasurementResponse'
         tires:
           $ref: '#/components/schemas/TireMeasurementResponse'
+        customMeasurements:
+          type: array
+          description: >-
+            Measured values of own target values, in the order of the target values (archived ones last).
+            Left out if there are none.
+          items:
+            $ref: '#/components/schemas/CustomMeasurementResponse'
 
     ValveClearanceMeasurementRequest:
       type: object
@@ -3221,6 +3439,154 @@ components:
               $ref: '#/components/schemas/MeasurementSource'
             tires:
               $ref: '#/components/schemas/MeasurementSource'
+            customMeasurements:
+              type: array
+              description: One entry per element of `measurements.customMeasurements`.
+              items:
+                $ref: '#/components/schemas/CustomMeasurementSource'
+
+    CustomMeasurementSource:
+      type: object
+      required: [ customSpecificationId, logId, performedAt, mileageAtPerformed ]
+      properties:
+        customSpecificationId:
+          type: integer
+          format: int64
+        logId:
+          type: integer
+          format: int64
+        performedAt:
+          type: string
+          format: date
+        mileageAtPerformed:
+          type: integer
+
+    CustomSpecificationRequest:
+      type: object
+      description: >-
+        An own target value of a vehicle. At least one of `min` and `max` (400 otherwise): only `min` means
+        "at least", only `max` "at most", both a range; `min` must not be greater than `max`. At most 3
+        decimal places; negative values are allowed (e.g. antifreeze down to -25 °C).
+      required: [ name, unit ]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Unique per vehicle, case ignored (e.g. "Spark plug gap")
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: Free text, e.g. `mm`, `rpm`, `l`, `°C`
+        min:
+          type: number
+          minimum: -99999.999
+          maximum: 99999.999
+          multipleOf: 0.001
+          description: Lower limit
+        max:
+          type: number
+          minimum: -99999.999
+          maximum: 99999.999
+          multipleOf: 0.001
+          description: Upper limit
+        taskId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            Optional maintenance task of the vehicle; clients suggest the target value when that task is
+            recorded. Removed when the task is deleted.
+
+    CustomSpecificationResponse:
+      type: object
+      required: [ id, name, unit, sortOrder, archived ]
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+        name:
+          type: string
+        unit:
+          type: string
+        min:
+          type: number
+        max:
+          type: number
+        taskId:
+          type: integer
+          format: int64
+        sortOrder:
+          type: integer
+          format: int32
+          readOnly: true
+          description: Position in the order of the vehicle, starting at 0 (archived ones behind the active ones)
+        archived:
+          type: boolean
+          readOnly: true
+          description: >-
+            Archived target values have measurements but were deleted: they are no longer offered for new
+            measurements; the history keeps them.
+
+    CustomSpecificationOrderRequest:
+      type: object
+      required: [ ids ]
+      properties:
+        ids:
+          type: array
+          uniqueItems: true
+          maxItems: 50
+          description: Every active target value of the vehicle exactly once, in the new order
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+
+    CustomMeasurementRequest:
+      type: object
+      required: [ customSpecificationId, value ]
+      properties:
+        customSpecificationId:
+          type: integer
+          format: int64
+          minimum: 1
+        value:
+          type: number
+          minimum: -99999.999
+          maximum: 99999.999
+          multipleOf: 0.001
+          description: Measured value in the unit of the target value
+
+    CustomMeasurementResponse:
+      type: object
+      required: [ customSpecificationId, name, unit, archived, value, status ]
+      properties:
+        customSpecificationId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: Current name of the target value
+        unit:
+          type: string
+        min:
+          type: number
+          description: Current lower limit of the target value
+        max:
+          type: number
+          description: Current upper limit of the target value
+        archived:
+          type: boolean
+        value:
+          type: number
+        status:
+          allOf:
+            - $ref: '#/components/schemas/MeasurementStatus'
+          readOnly: true
+          description: >-
+            `value` against the current limits: `OK` if within (limits included), otherwise `OUT_OF_RANGE`.
 
     ShimCalculationRequest:
       type: object
@@ -3341,6 +3707,14 @@ components:
           minimum: 0
         specifications:
           $ref: '#/components/schemas/VehicleSpecifications'
+        customSpecifications:
+          type: array
+          maxItems: 200
+          description: >-
+            Own target values, also archived ones, in their order (active ones first); each `ref` and name only
+            once, at most 50 active ones. Files without this field import without own target values.
+          items:
+            $ref: '#/components/schemas/ExportedCustomSpecification'
         maintenanceTasks:
           type: array
           maxItems: 200
@@ -3447,6 +3821,68 @@ components:
             $ref: '#/components/schemas/ExportedMaintenanceMaterial'
         measurements:
           $ref: '#/components/schemas/MaintenanceMeasurementsRequest'
+        customMeasurements:
+          type: array
+          maxItems: 100
+          description: >-
+            Measured values of own target values, each `customSpecificationRef` at most once. In an export file
+            they are given here; `measurements.customMeasurements` (with database IDs) must be left out (400
+            `IMPORT_INVALID`).
+          items:
+            $ref: '#/components/schemas/ExportedCustomMeasurement'
+
+    ExportedCustomSpecification:
+      type: object
+      description: >-
+        An own target value as in `CustomSpecificationRequest`, plus its key `ref`, the task referred to by
+        `ref` and whether it is archived.
+      required: [ ref, name, unit ]
+      properties:
+        ref:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Key of the target value inside the file (e.g. `c1`), unique within the vehicle
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 20
+        min:
+          type: number
+          minimum: -99999.999
+          maximum: 99999.999
+          multipleOf: 0.001
+        max:
+          type: number
+          minimum: -99999.999
+          maximum: 99999.999
+          multipleOf: 0.001
+        taskRef:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Optional task this target value belongs to
+        archived:
+          type: boolean
+          default: false
+
+    ExportedCustomMeasurement:
+      type: object
+      required: [ customSpecificationRef, value ]
+      properties:
+        customSpecificationRef:
+          type: string
+          minLength: 1
+          maxLength: 40
+        value:
+          type: number
+          minimum: -99999.999
+          maximum: 99999.999
+          multipleOf: 0.001
 
     ExportedMaintenanceMaterial:
       type: object
@@ -3501,8 +3937,9 @@ components:
             import file breaks a rule, see `details`) and `IMPORT_FORMAT_UNSUPPORTED` (400: unknown
             `formatVersion` of an import file), `SUBSCRIPTION_REQUIRED` (403: the account is read-only
             because neither the trial nor a paid subscription is active), `ALREADY_SUBSCRIBED` (409 on
-            checkout: a paid subscription is already active) and `MILEAGE_BELOW_CURRENT` (409 on
-            `PUT .../mileage`: the new mileage is below the current one).
+            checkout: a paid subscription is already active), `MILEAGE_BELOW_CURRENT` (409 on
+            `PUT .../mileage`: the new mileage is below the current one) and `CUSTOM_SPECIFICATION_LIMIT` (409:
+            the vehicle already has 50 active own target values).
         message:
           type: string
           description: >-
