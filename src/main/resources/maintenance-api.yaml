@@ -991,7 +991,7 @@ paths:
 
 
         CUSTOM lists every active own target value of the vehicle with its target and boxes for the
-        measured value, at most 10 per page, those of the same task next to each other (task name below the
+        measured value, at most 8 per page, those of the same task next to each other (task name below the
         target value's name), in their order otherwise. The QR code of each page carries the target values of
         that page and the format of their boxes, so that a photo of the sheet can be read without the
         current target values. The file name in `Content-Disposition` names the template, the vehicle and the print date in
