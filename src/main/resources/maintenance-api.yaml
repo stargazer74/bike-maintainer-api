@@ -41,7 +41,7 @@ info:
     The subscription is bought through the payment provider Paddle on the payment page of the web app
     (`POST /api/v1/subscription/checkout`). Administrators and household mode always have `FULL`, nothing
     is restricted for them.
-  version: 2.22.0
+  version: 2.23.0
 tags:
   - name: Auth
     description: >-
@@ -946,8 +946,9 @@ paths:
       summary: List the worksheet templates available for a vehicle
       description: >-
         The templates that fit the vehicle type, in a fixed order (VALVE_CLEARANCE, BRAKES, CHAIN,
-        TIRES). Valve clearance is offered for MOTORCYCLE, CAR, QUAD and SCOOTER; chain for MOTORCYCLE,
-        BICYCLE, E_BIKE and QUAD; brakes and tires for every type.
+        TIRES, CUSTOM). Valve clearance is offered for MOTORCYCLE, CAR, QUAD and SCOOTER; chain for MOTORCYCLE,
+        BICYCLE, E_BIKE and QUAD; brakes and tires for every type; CUSTOM for every type as long as the vehicle
+        has at least one active own target value (`custom-specifications`).
       responses:
         '200':
           description: Available templates
@@ -986,8 +987,14 @@ paths:
 
 
         `cylinders` and `valvesPerCylinder` are required for VALVE_CLEARANCE and not allowed for the
-        other templates (400). A template that is not available for the vehicle type is answered with
-        400. The file name in `Content-Disposition` names the template, the vehicle and the print date in
+        other templates (400). A template that is not available for the vehicle is answered with 400.
+
+
+        CUSTOM lists every active own target value of the vehicle with its target and boxes for the
+        measured value, at most 8 per page, those of the same task next to each other (task name below the
+        target value's name), in their order otherwise. The QR code of each page carries the target values of
+        that page and the format of their boxes, so that a photo of the sheet can be read without the
+        current target values. The file name in `Content-Disposition` names the template, the vehicle and the print date in
         the language of the vehicle owner (e.g. `worksheet-valve-clearance-red-one-2026-11-10.pdf`).
       parameters:
         - name: cylinders
@@ -3645,7 +3652,7 @@ components:
 
     WorksheetTemplate:
       type: string
-      enum: [ VALVE_CLEARANCE, BRAKES, CHAIN, TIRES ]
+      enum: [ VALVE_CLEARANCE, BRAKES, CHAIN, TIRES, CUSTOM ]
 
     WorksheetTemplateResponse:
       type: object
